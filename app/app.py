@@ -1,78 +1,121 @@
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
+import numpy as np
 
-st.title("🌍 Climate Trend Analyzer Dashboard")
+# -------------------------------
+# 🌍 App Title
+# -------------------------------
+st.title("🌍 Climate Trend Analyzer")
 
-# Load data
+st.write("""
+This app analyzes climate data to identify trends, detect anomalies, 
+and visualize temperature and rainfall patterns over time.
+""")
+
+# -------------------------------
+# 📂 Load Data
+# -------------------------------
 df = pd.read_csv("data/climate_data.csv")
+df['date'] = pd.to_datetime(df['date'])
 
-# 🔥 Fix column issues
-df.columns = df.columns.str.strip()        # remove spaces
-df.columns = df.columns.str.capitalize()  # normalize names
+# -------------------------------
+# 📊 Sidebar Filters
+# -------------------------------
+st.sidebar.header("🔧 Controls")
 
-# Debug: show columns
-st.write("Columns in dataset:", df.columns)
+year_range = st.sidebar.slider(
+    "Select Year Range",
+    int(df['date'].dt.year.min()),
+    int(df['date'].dt.year.max()),
+    (2012, 2018)
+)
 
-# Check if Date exists
-if 'Date' not in df.columns:
-    st.error("❌ 'Date' column not found. Check your dataset!")
-    st.stop()
+df_filtered = df[
+    (df['date'].dt.year >= year_range[0]) &
+    (df['date'].dt.year <= year_range[1])
+]
 
-# Convert date
-df['Date'] = pd.to_datetime(df['Date'])
+# -------------------------------
+# 📈 KPI Metrics
+# -------------------------------
+st.subheader("📊 Key Insights")
 
-st.subheader("Dataset Preview")
-st.write(df.head())
+col1, col2, col3 = st.columns(3)
 
-# Plot
-st.subheader("Temperature Trend")
+col1.metric("Avg Temp (°C)", round(df_filtered['temperature'].mean(), 2))
+col2.metric("Max Temp (°C)", round(df_filtered['temperature'].max(), 2))
+col3.metric("Min Temp (°C)", round(df_filtered['temperature'].min(), 2))
 
-plt.figure()
-plt.plot(df['Date'], df['Temperature'])
-plt.xlabel("Date")
-plt.ylabel("Temperature")
+# -------------------------------
+# 📊 Temperature Trend
+# -------------------------------
+st.subheader("🌡️ Temperature Trend")
 
-st.pyplot(plt)
-# Anomaly Detection
-st.subheader("⚠️ Anomaly Detection")
+# Moving average
+df_filtered['temp_trend'] = df_filtered['temperature'].rolling(window=30).mean()
 
-mean = df['Temperature'].mean()
-std = df['Temperature'].std()
+fig, ax = plt.subplots(figsize=(10,4))
+ax.plot(df_filtered['date'], df_filtered['temperature'], label='Actual', alpha=0.5)
+ax.plot(df_filtered['date'], df_filtered['temp_trend'], label='Trend', linewidth=2)
 
-df['Z_score'] = (df['Temperature'] - mean) / std
-df['Anomaly'] = df['Z_score'].apply(lambda x: 1 if abs(x) > 2 else 0)
+ax.set_title("Temperature Trend")
+ax.set_xlabel("Date")
+ax.set_ylabel("Temperature (°C)")
+ax.legend()
 
-anomalies = df[df['Anomaly'] == 1]
+st.pyplot(fig)
 
-st.write("Detected Anomalies:")
-st.write(anomalies)
-st.subheader("📊 Temperature with Anomalies")
-st.sidebar.header("Filter Data")
+# -------------------------------
+# 🌧️ Rainfall Trend
+# -------------------------------
+st.subheader("🌧️ Rainfall Trend")
 
-year = st.sidebar.selectbox("Select Year", df['Date'].dt.year.unique())
+df_filtered['rain_trend'] = df_filtered['rainfall'].rolling(window=30).mean()
 
-filtered_df = df[df['Date'].dt.year == year]
+fig, ax = plt.subplots(figsize=(10,4))
+ax.plot(df_filtered['date'], df_filtered['rainfall'], label='Actual', alpha=0.5)
+ax.plot(df_filtered['date'], df_filtered['rain_trend'], label='Trend', linewidth=2)
 
-plt.figure()
-plt.plot(df['Date'], df['Temperature'], label='Temperature')
+ax.set_title("Rainfall Trend")
+ax.set_xlabel("Date")
+ax.set_ylabel("Rainfall")
+ax.legend()
 
-# Highlight anomalies
-plt.scatter(anomalies['Date'], anomalies['Temperature'], label='Anomaly')
+st.pyplot(fig)
 
-plt.legend()
-st.pyplot(plt)
-filtered_df['Moving_Avg'] = filtered_df['Temperature'].rolling(30).mean()
+# -------------------------------
+# 🚨 Anomaly Detection
+# -------------------------------
+st.subheader("🚨 Temperature Anomalies")
 
-st.subheader("📈 Trend Analysis")
+mean_temp = df_filtered['temperature'].mean()
+std_temp = df_filtered['temperature'].std()
 
-plt.figure()
-plt.plot(filtered_df['Date'], filtered_df['Temperature'], label='Temp')
-plt.plot(filtered_df['Date'], filtered_df['Moving_Avg'], label='Trend')
+df_filtered['z_score'] = (df_filtered['temperature'] - mean_temp) / std_temp
+df_filtered['anomaly'] = np.where(abs(df_filtered['z_score']) > 2, 1, 0)
 
-plt.legend()
-st.pyplot(plt)
-# Save processed data
-df.to_csv("outputs/processed_data.csv", index=False)
+anomalies = df_filtered[df_filtered['anomaly'] == 1]
 
-st.success("✅ Processed data saved successfully!")
+fig, ax = plt.subplots(figsize=(10,4))
+ax.plot(df_filtered['date'], df_filtered['temperature'], label='Temperature')
+ax.scatter(anomalies['date'], anomalies['temperature'], color='red', label='Anomaly')
+
+ax.set_title("Anomaly Detection")
+ax.set_xlabel("Date")
+ax.set_ylabel("Temperature (°C)")
+ax.legend()
+
+st.pyplot(fig)
+
+# -------------------------------
+# 📋 Show Anomaly Table
+# -------------------------------
+st.subheader("📋 Anomaly Data")
+
+st.dataframe(anomalies[['date', 'temperature']].head(10))
+
+# -------------------------------
+# 📌 Footer
+# -------------------------------
+st.write("✅ Project by Sinchana | Climate Data Analysis using Python")

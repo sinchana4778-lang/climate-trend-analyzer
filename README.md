@@ -140,7 +140,7 @@ python main.py
 
 ## 📸 Screenshots
 
-(Add images here)
+
 
 ---
 
@@ -165,5 +165,7 @@ python main.py
 
 ## 👨‍💻 Author
 
-Your Name
-GitHub: 
+Your Name: sinchana b a
+GitHub: https://github.com/sinchana4778-lang/climate-trend-analyzer
+## 🌐 Live Demo  
+👉 https://climate-trend-analyzer-qx6phym24xun7qnhsauhr8.streamlit.app/
